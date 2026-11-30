@@ -8,11 +8,24 @@ const money = value => new Intl.NumberFormat('pt-BR', {style:'currency', currenc
 const freight = 1000;
 
 export function catalogData(db, company) {
-  return all(db, 'SELECT id,name,details FROM products WHERE company=? ORDER BY name,id', company).map(product => ({
+  const products = all(db, 'SELECT id,name,details FROM products WHERE company=? ORDER BY name,id', company);
+  const pictures = all(db, 'SELECT id,product FROM images WHERE company=? ORDER BY created,id', company);
+  const variants = all(db, "SELECT v.id,v.product,v.color,v.size,v.price,COALESCE(SUM(l.qty),0) available FROM variants v LEFT JOIN lots l ON l.item=v.id AND l.company=v.company AND l.kind='goods' WHERE v.company=? GROUP BY v.id ORDER BY v.color,v.size",company);
+  const byProduct = rows => {
+    const groups = new Map();
+    for (const row of rows) {
+      if (!groups.has(row.product)) groups.set(row.product, []);
+      groups.get(row.product).push(row);
+    }
+    return groups;
+  };
+  const photos = byProduct(pictures);
+  const sizes = byProduct(variants);
+  return products.map(product => ({
     ...product,
     details: JSON.parse(product.details),
-    images: all(db,'SELECT id FROM images WHERE product=? AND company=? ORDER BY created,id',product.id,company),
-    variants: all(db,"SELECT v.id,v.color,v.size,v.price,COALESCE(SUM(l.qty),0) available FROM variants v LEFT JOIN lots l ON l.item=v.id AND l.company=v.company AND l.kind='goods' WHERE v.company=? AND v.product=? GROUP BY v.id ORDER BY v.color,v.size",company,product.id)
+    images: photos.get(product.id) ?? [],
+    variants: sizes.get(product.id) ?? []
   }));
 }
 
@@ -98,4 +111,5 @@ export function catalogHTML(db, company, embedded=false, interactive=false) {
   ${phone?`<a href="https://wa.me/${phone}" rel="noreferrer">Falar com a 2STYLE ↗</a>`:''}<a href="#topo">Voltar ao topo ↑</a></footer>
   </body></html>`;
 }
+
 
