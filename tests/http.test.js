@@ -41,6 +41,6 @@ test('Modo local sem login: fotos, catálogo isolado e disponibilidade por taman
  assert.equal((await req('image',{product:p,base64:Buffer.from('<svg onload="alert(1)"></svg>').toString('base64')})).status,400);
  await req('action/sale',{items:[{variant:g,qty:1}],received:7990});
  const s=(await req('state')).data;assert.equal(s.variants.find(v=>v.id===m).available,2);assert.equal(s.variants.find(v=>v.id===g).available,0);
- const html=catalogHTML(db,s.company.id,true);assert.ok(html.includes('data:image/png;base64,'+png));assert.ok(html.includes('size out">Preta · G'));assert.ok(!html.includes('CMV'));assert.ok(!html.includes('ledger'));assert.ok(!html.includes('3500'));
+ const html=catalogHTML(db,s.company.id,true);assert.ok(html.includes('data:image/png;base64,'+png));assert.ok(html.includes('Preta / G — sem estoque'));assert.ok(!html.includes('CMV'));assert.ok(!html.includes('ledger'));assert.ok(!html.includes('3500'));
  const download=await fetch(origin+'/api/catalog-download');assert.equal(download.status,200);assert.match(download.headers.get('content-disposition'),/attachment/);
 });

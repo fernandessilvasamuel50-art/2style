@@ -5,7 +5,7 @@ import generateModule from '@babel/generator';
 import * as t from '@babel/types';
 const traverse=traverseModule.default??traverseModule;
 const generate=generateModule.default??generateModule;
-const names=new Set('all one run transaction createCompany audit entry move owned settings envelopes cash paidSale costOf snapshot consume packSale receipt execute act images catalogData catalogHTML'.split(' '));
+const names=new Set('all one run transaction createCompany audit entry move owned settings envelopes cash paidSale costOf snapshot consume packSale receipt execute act gallery card catalogData catalogHTML'.split(' '));
 for(const name of ['domain','catalog','server']){
  let source=fs.readFileSync('src/'+name+'.js','utf8');
  if(name==='server'){

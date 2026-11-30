@@ -1,3 +1,4 @@
+import { restockRoute } from '../src/restock.js';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createHandler } from '../src/cloud-server.js';
 import { openCloud, transaction, one, run } from '../src/cloud-db.js';
@@ -47,12 +48,15 @@ export default async function handler(req, res) {
   const authorized = cookie && +cookie[1] > Date.now() && matches(cookie[2], sign(cookie[1]));
   if (path === '/api/session' && !authorized) return send(200, { user: null, privateAccess: true });
   const publicRead = req.method === 'GET' && (['/', '/catalog', '/catalogo', '/gestao', '/app.js', '/style.css', '/brand.css', '/logo.png'].includes(path) || path.startsWith('/media/'));
-  if (!publicRead && !authorized) return send(401, { error: 'Abra seu link privado de gestão.' });
+  if (path !== '/api/restock' && !publicRead && !authorized) return send(401, { error: 'Abra seu link privado de gestão.' });
   if (path === '/' || path === '/catalogo') req.url = '/catalog';
   if (path === '/gestao') req.url = '/';
   const app = createHandler(database, { secure: true, origin, localMode: true });
   try {
     await initialize();
+    if (path === '/api/restock' || path === '/api/restock-admin') {
+      return await restockRoute({req,send,db:database,secret,origin,authorized,path});
+    }
     await app(req, res);
   } catch (error) {
     console.error('2STYLE request failed', error.code ?? error.name);

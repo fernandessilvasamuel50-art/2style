@@ -1,12 +1,101 @@
-import {readFileSync} from 'node:fs';
-const logo=readFileSync(new URL('../public/logo.png',import.meta.url)).toString('base64');
-import {all,one} from './db.js';
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(n/100);
-export function catalogData(db,company){return all(db,'SELECT id,name,details FROM products WHERE company=? ORDER BY name',company).map(p=>({...p,details:JSON.parse(p.details),images:all(db,'SELECT id FROM images WHERE product=? AND company=? ORDER BY created,id',p.id,company),variants:all(db,"SELECT v.id,v.color,v.size,v.price,COALESCE(SUM(l.qty),0) available FROM variants v LEFT JOIN lots l ON l.item=v.id AND l.company=v.company AND l.kind='goods' WHERE v.company=? AND v.product=? GROUP BY v.id ORDER BY v.color,v.size",company,p.id)}));}
-export function catalogHTML(db,company,embedded=false){
- const products=catalogData(db,company),settings=JSON.parse(one(db,'SELECT settings FROM companies WHERE id=?',company).settings),phone=String(settings.whatsapp||'5569993846851').replace(/\D/g,'');
- const images=p=>p.images.length?p.images.map((im,i)=>{const data=embedded?one(db,'SELECT mime,bytes FROM images WHERE id=?',im.id):null;const src=data?'data:'+data.mime+';base64,'+Buffer.from(data.bytes).toString('base64'):'/media/'+im.id;return `<img src="${src}" alt="${esc(p.name)} · foto ${i+1}" loading="lazy">`;}).join(''):'<div class="no-image">FOTO EM BREVE</div>';
- return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2STYLE · Catálogo</title><style>*{box-sizing:border-box}body{margin:0;background:#fafafa;color:#111;font:16px Arial,sans-serif}header{padding:26px 6%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ddd;background:white}.logo{display:block;width:88px;height:88px;object-fit:contain}header span{font-size:12px;letter-spacing:2px}main{max-width:1400px;padding:50px 6%;margin:auto}h1{font-size:clamp(40px,7vw,76px);letter-spacing:-3px;line-height:1;margin:15px 0 20px}p{color:#666;line-height:1.6}.intro{margin-bottom:50px;max-width:700px}.eyebrow{letter-spacing:3px;font-size:12px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}.gallery{display:flex;overflow:auto;scroll-snap-type:x mandatory;background:#eee;border:1px solid #ddd}.gallery img,.no-image{width:100%;min-width:100%;height:390px;object-fit:contain;scroll-snap-align:start;background:#f4f4f4}.no-image{display:grid;place-items:center;letter-spacing:2px;color:#777;font-size:13px}h2{font-size:20px;margin:20px 0 8px}.price{font-size:19px;font-weight:700;margin:0 0 16px}.variants{display:flex;gap:7px;flex-wrap:wrap}.size{border:1px solid #222;background:white;padding:8px 11px;font-size:13px}.size.out{color:#999;border-color:#ddd;text-decoration:line-through}.sold{background:#111;color:white;padding:8px 12px;display:inline-block;font-size:12px;letter-spacing:1px}.cta{display:block;background:#111;color:white;text-align:center;text-decoration:none;padding:14px;margin-top:20px;font-size:14px}.note{font-size:12px;color:#666;margin-top:12px}footer{border-top:1px solid #ddd;padding:30px 6%;font-size:13px;color:#666}.empty{padding:60px 0;border-top:1px solid #ddd}@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gallery img,.no-image{height:330px}}@media(max-width:520px){.grid{grid-template-columns:1fr}.gallery img,.no-image{height:420px}main{padding:35px 6%}header span{font-size:10px}}@media print{.grid{grid-template-columns:repeat(2,1fr)}article{break-inside:avoid}.gallery img,.no-image{height:230px}.gallery img:not(:first-child){display:none}.cta{display:none}}header{background:#111;color:#fff;border-color:#222}body{background:#f3f3f3}.intro{max-width:none;padding:clamp(24px,5vw,70px);background:#111;color:#fff;border-radius:20px}.intro p{color:#ddd}.delivery{display:inline-block;margin-top:12px;border:1px solid #777;border-radius:40px;padding:9px 14px;font-size:12px;letter-spacing:1px}.grid article{background:#fff;border:1px solid #ddd;border-radius:16px;padding:16px;min-width:0;transition:box-shadow .25s,transform .25s}.gallery{border-radius:10px}.order-options{border:0;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.order-options legend{padding:0 0 10px;font-weight:700;font-size:14px}.order-option{display:contents}.order-option label{display:flex;gap:7px;align-items:center;padding:8px 10px;border:1px solid #999;border-radius:8px;font-size:13px;cursor:pointer}.order-option label:has(input:checked){background:#111;color:#fff;border-color:#111}.order-option input{margin:0;accent-color:#333}.order-option a{display:none;order:1;flex:0 0 100%;margin-top:3px;border-radius:8px;transition:background .2s}.order-option:has(input:checked) a{display:flex;justify-content:space-between}.shipping{flex:0 0 100%;order:2;margin:2px 0 0;font-size:12px}.cta:hover{background:#363636}.cta:focus-visible{outline:2px solid #111;outline-offset:3px}@media(hover:hover) and (prefers-reduced-motion:no-preference){.grid article:hover{transform:translateY(-4px);box-shadow:0 14px 35px #0002}}@media print{.order-options{display:none}}</style></head><body><header><img class="logo" src="data:image/png;base64,${logo}" alt="2STYLE" width="88" height="88"><span>QUALIDADE EM CADA DETALHE</span></header><main><section class="intro"><span class="eyebrow">ESCOLHA SUA PRÓXIMA PEÇA</span><h1>Seu estilo.<br>Do seu jeito.</h1><p>Escolha sua camiseta e peça pelo WhatsApp.</p><span class="delivery">ENTREGA EM ARIQUEMES · R$ 10,00</span></section><div class="grid">${products.filter(p=>p.variants.length).map(p=>{const available=p.variants.filter(v=>v.available>0),prices=p.variants.map(v=>v.price);return `<article><div class="gallery">${images(p)}</div><h2>${esc(p.name)}</h2><p class="price">${new Set(prices).size>1?'A partir de ':''}${money(Math.min(...prices))}</p>${p.details.description?`<p>${esc(p.details.description)}</p>`:''}<div class="variants">${p.variants.map(v=>`<span class="size ${v.available?'':'out'}">${esc(v.color)} · ${esc(v.size)}${new Set(prices).size>1?' · '+money(v.price):''}</span>`).join('')}</div>${!available.length?'<p><span class="sold">ESGOTADO</span></p>':''}${phone&&available.length?`<fieldset class="order-options"><legend>Escolha o tamanho</legend>${available.map((v,i)=>{const message=['Olá, 2STYLE! Quero fazer um pedido.','Camiseta: '+p.name,'Cor: '+v.color,'Tamanho: '+v.size,'Camiseta: '+money(v.price),'Entrega em Ariquemes: '+money(1000),'Total com entrega: '+money(v.price+1000),'Pode confirmar a disponibilidade?'].join('\n');return `<div class="order-option"><label><input type="radio" name="size-${esc(p.id)}" ${i===0?'checked':''}><span>${esc(v.size)} · ${esc(v.color)}</span></label><a class="cta" href="https://wa.me/${phone}?text=${encodeURIComponent(message)}" rel="noreferrer">Pedir pelo WhatsApp <span aria-hidden="true">↗</span></a></div>`;}).join('')}<p class="shipping">Entrega em Ariquemes · R$ 10,00</p></fieldset>`:''}<p class="note">${p.images.length>1?'Deslize as fotos para ver mais detalhes. ':''}${available.length?'Confirme a disponibilidade ao fazer o pedido.':'Acompanhe nossas próximas reposições.'}</p></article>`;}).join('')}</div>${products.every(p=>!p.variants.length)?'<div class="empty"><h2>Estamos preparando nosso catálogo.</h2><p>Em breve, nossas peças estarão por aqui.</p></div>':''}</main><footer>2STYLE · ${embedded?'Catálogo exportado em '+new Intl.DateTimeFormat('pt-BR',{timeZone:settings.timezone}).format(new Date())+'. Disponibilidade sujeita a confirmação.':'Disponibilidade atualizada conforme o estoque registrado.'}</footer></body></html>`;
+import { readFileSync } from 'node:fs';
+import { all, one } from './db.js';
+
+const logo = readFileSync(new URL('../public/logo.png', import.meta.url)).toString('base64');
+const css = readFileSync(new URL('../public/catalog.css', import.meta.url), 'utf8');
+const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const money = value => new Intl.NumberFormat('pt-BR', {style:'currency', currency:'BRL'}).format(value / 100);
+const freight = 1000;
+
+export function catalogData(db, company) {
+  return all(db, 'SELECT id,name,details FROM products WHERE company=? ORDER BY name,id', company).map(product => ({
+    ...product,
+    details: JSON.parse(product.details),
+    images: all(db,'SELECT id FROM images WHERE product=? AND company=? ORDER BY created,id',product.id,company),
+    variants: all(db,"SELECT v.id,v.color,v.size,v.price,COALESCE(SUM(l.qty),0) available FROM variants v LEFT JOIN lots l ON l.item=v.id AND l.company=v.company AND l.kind='goods' WHERE v.company=? AND v.product=? GROUP BY v.id ORDER BY v.color,v.size",company,product.id)
+  }));
+}
+
+function whatsapp(product, variant, phone) {
+  const message = [
+    'Olá, 2STYLE! Quero pedir esta camiseta:',
+    product.name,
+    'Cor: ' + variant.color + ' · Tamanho: ' + variant.size,
+    'Camiseta: ' + money(variant.price),
+    'Entrega em Ariquemes: ' + money(freight),
+    'Total com entrega: ' + money(variant.price + freight),
+    'Pode confirmar a disponibilidade?'
+  ].join('\n');
+  return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+}
+
+function requestForm(product, variants, kind) {
+  const reserve = kind === 'reserve';
+  const key = esc(product.id) + '-' + kind;
+  return `<details class="request"><summary>${reserve?'Solicitar reserva':'Tenho interesse'} <span aria-hidden="true">+</span></summary>
+    <form method="post" action="/api/restock" data-demand="${kind}">
+      <p id="help-${key}">${reserve?'Pedido para uma próxima remessa, sujeito à disponibilidade do fornecedor. Nenhuma compra ou cobrança é feita.':'Ajude a 2STYLE a escolher o que repor. Se quiser ser avisado, informe seu WhatsApp.'}</p>
+      <label>Cor e tamanho desejados<select name="variant" required>${variants.map(v=>`<option value="${esc(v.id)}">${esc(v.color)} · ${esc(v.size)}</option>`).join('')}</select></label>
+      ${reserve?'<label>Quantidade<input name="qty" type="number" min="1" max="10" value="1" required></label><label>Nome<input name="name" autocomplete="name" maxlength="80" required></label>':''}
+      <label>WhatsApp ${reserve?'':'(opcional)'}<input name="phone" type="tel" autocomplete="tel" maxlength="24" ${reserve?'required':''}></label>
+      <label class="consent"><input name="consent" type="checkbox" ${reserve?'required':''}> Autorizo contato da 2STYLE pelo WhatsApp sobre esta reposição. <a href="#privacidade">Uso dos dados</a></label>
+      <div hidden><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="ink" type="submit">${reserve?'Enviar solicitação':'Registrar interesse'} <span aria-hidden="true">↗</span></button>
+      <p role="status" class="feedback" aria-live="polite"></p>
+    </form>
+  </details>`;
+}
+
+export function catalogHTML(db, company, embedded=false, interactive=false) {
+  const products = catalogData(db, company).filter(p=>p.variants.length);
+  const settings = JSON.parse(one(db,'SELECT settings FROM companies WHERE id=?',company).settings);
+  const phone = String(settings.whatsapp||'5569993846851').replace(/\D/g,'');
+  const inStock = products.filter(p=>p.variants.some(v=>v.available>0));
+  const archive = products.filter(p=>!p.variants.some(v=>v.available>0));
+  const feature = inStock.find(p=>p.images.length) || archive.find(p=>p.images.length);
+  const featureSrc = feature ? '/media/'+feature.images[0].id : '';
+  const gallery = p => p.images.length ? p.images.map((im,index)=>{
+    const data=embedded?one(db,'SELECT mime,bytes FROM images WHERE id=?',im.id):null;
+    const src=data?'data:'+data.mime+';base64,'+Buffer.from(data.bytes).toString('base64'):'/media/'+esc(im.id);
+    return `<figure class="photo" id="foto-${esc(p.id)}-${index}"><img src="${src}" alt="${esc(p.name)} — foto ${index+1}" width="900" height="900" loading="lazy" decoding="async"></figure>`;
+  }).join('') : '<div class="photo no-image">Foto em breve</div>';
+  const card = (p,index) => {
+    const live=p.variants.filter(v=>v.available>0), gone=p.variants.filter(v=>v.available===0);
+    const prices=[...new Set((live.length?live:p.variants).map(v=>v.price))];
+    const stock=live.reduce((n,v)=>n+v.available,0);
+    const description=String(p.details.description||'').replace(/Marca na imagem:\s*[^.]+\.\s*/i,'').replace(/\b(?:Cor|Tamanho):\s*[^.]+\.\s*/gi,'').replace(/^Composição:\s*/i,'').trim();
+    return `<article class="piece" id="peca-${esc(p.id)}" data-sizes="${esc(live.map(v=>v.size).join('|'))}">
+      <div class="piece-index"><span>${String(index+1).padStart(2,'0')} / 2STYLE</span><span>${!live.length?'ESGOTADA':stock===1?'ÚLTIMA UNIDADE':'EM ESTOQUE'}</span></div>
+      <div class="gallery">${gallery(p)}</div>
+      ${interactive&&p.images.length>1?`<div class="photo-nav" aria-label="Fotos de ${esc(p.name)}">${p.images.map((_,i)=>`<button type="button" data-photo="${i}" aria-pressed="${i===0}">Foto ${i+1}</button>`).join('')}</div>`:''}
+      <div class="piece-meta"><h3>${esc(p.name)}</h3><p>${prices.length>1?'A partir de ':''}${money(Math.min(...prices))}</p></div>
+      ${description?`<p class="description">${esc(description)}</p>`:''}
+      ${live.length?`<fieldset class="variants"><legend>Escolha cor e tamanho</legend>
+        ${live.map((v,i)=>`<div class="choice"><label><input type="radio" name="size-${esc(p.id)}" ${i===0?'checked':''}><span>${esc(v.color)} / ${esc(v.size)}${prices.length>1?' · '+money(v.price):''}</span></label>
+        ${phone?`<a class="ink order" href="${whatsapp(p,v,phone)}" rel="noreferrer">Pedir no WhatsApp <span aria-hidden="true">↗</span></a>`:''}</div>`).join('')}
+      </fieldset>`:''}
+      ${gone.length?`<p class="variants-out">${gone.map(v=>esc(v.color)+' / '+esc(v.size)).join(' · ')} — sem estoque</p>`:''}
+      ${interactive&&gone.length?requestForm(p,gone,'interest')+requestForm(p,gone,'reserve'):''}
+    </article>`;
+  };
+  const sizes=[...new Set(inStock.flatMap(p=>p.variants.filter(v=>v.available>0).map(v=>v.size)))].sort();
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><title>2STYLE · Da rua, pra rua</title><style>${css}</style>${interactive?'<script src="/catalog-ui.js" defer></script>':''}</head><body id="topo">
+  <a class="skip" href="#disponiveis">Pular para as camisetas</a>
+  <header class="mast"><a href="#topo" aria-label="2STYLE, início"><img src="data:image/png;base64,${logo}" alt="2STYLE" width="70" height="70"></a><nav aria-label="Catálogo"><a href="#disponiveis">Disponíveis</a><a href="#arquivo">Esgotadas</a></nav><span class="location">ARIQUEMES / RO</span></header>
+  <main>
+    <section class="hero" aria-labelledby="campaign"><div class="hero-copy"><p class="stamp">2STYLE / CATÁLOGO</p><h1 id="campaign"><span><b>DA RUA,</b></span><span><b>PRA RUA.</b></span></h1><a class="hero-link" href="#disponiveis">Explorar camisetas <span aria-hidden="true">↓</span></a></div>
+    ${feature&&!embedded?`<figure class="hero-shot"><img src="${featureSrc}" fetchpriority="high" width="900" height="900" alt="${esc(feature.name)}"><figcaption>${esc(feature.name)}</figcaption></figure>`:''}</section>
+    <div class="ticker"><span>ENTREGA EM ARIQUEMES</span><strong>${money(freight)}</strong><span>PEDIDOS PELO WHATSAPP ↗</span></div>
+    <section class="floor" id="disponiveis"><div class="section-head"><div><p class="stamp">CATÁLOGO / EM ESTOQUE</p><h2>Disponíveis<br>agora.</h2></div><p>${inStock.length} ${inStock.length===1?'modelo':'modelos'}</p></div>
+      ${interactive&&sizes.length>1?`<div class="filters" aria-label="Filtrar por tamanho"><button type="button" data-size="" aria-pressed="true">Todos</button>${sizes.map(size=>`<button type="button" data-size="${esc(size)}" aria-pressed="false">${esc(size)}</button>`).join('')}<output id="filter-count" aria-live="polite"></output></div>`:''}
+      <div class="rack">${inStock.map((p,i)=>card(p,i)).join('')}</div>${!inStock.length?'<p>Sem peças disponíveis no momento. Veja os modelos esgotados abaixo.</p>':''}
+    </section>
+    <section class="floor archive" id="arquivo"><div class="section-head"><div><p class="stamp">CATÁLOGO / REPOSIÇÃO</p><h2>Peças<br>esgotadas.</h2></div><p>${archive.length} ${archive.length===1?'modelo':'modelos'}</p></div>
+    <div class="rack">${archive.map((p,i)=>card(p,inStock.length+i)).join('')}</div>${!archive.length?'<p>Nenhum modelo esgotado no momento.</p>':''}</section>
+  </main>
+  <footer id="privacidade"><strong>2STYLE / Ariquemes</strong><p>${embedded?'Recorte do catálogo. Confirme preços e disponibilidade com a loja.':'Preço e estoque exibidos conforme o cadastro. Confirme o pedido pelo WhatsApp.'}</p>
+  ${interactive?'<p>Usamos seu nome e WhatsApp para tratar a solicitação de reposição. O contato fica no painel privado da loja. Para corrigir ou solicitar exclusão dos dados, fale com a 2STYLE pelo WhatsApp.</p>':''}
+  ${phone?`<a href="https://wa.me/${phone}" rel="noreferrer">Falar com a 2STYLE ↗</a>`:''}<a href="#topo">Voltar ao topo ↑</a></footer>
+  </body></html>`;
 }
 

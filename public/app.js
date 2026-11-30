@@ -4,7 +4,7 @@ const decimal=n=>(n/100).toFixed(2),number=v=>{const n=Number(v);if(!Number.isSa
 let state,user,page='dashboard',filter={from:'',to:''},busy=false,simulation=null,localMode=true,online=location.pathname==="/gestao";
 const icons={dashboard:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',sales:'M3 5h2l3 11h11l2-8H6 M9 21h.01 M18 21h.01',products:'M12 3l9 5v9l-9 5-9-5V8z M3 8l9 5 9-5 M12 13v9',purchases:'M4 7h16v14H4z M8 7V3h8v4',materials:'M3 7h18v5H3z M5 12v9h14v-9 M12 7v14',finance:'M3 5h18v15H3z M16 11h5v5h-5z',strategy:'M4 19V5 M4 19h17 M8 15l4-5 4 2 5-8',calculator:'M5 2h14v20H5z M8 5h8v4H8z M8 13h1 M14 13h1 M8 17h1 M14 17h1',contacts:'M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3 M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-3a4 4 0 0 0-3-4 M16 2a4 4 0 0 1 0 8',reports:'M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5',settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2',plus:'M12 5v14 M5 12h14',empty:'M4 8h16v13H4z M4 8l4-5h8l4 5 M9 12h6',sun:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M12 1v3 M12 20v3 M1 12h3 M20 12h3',check:'M5 12l4 4L20 5'};
 const icon=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[n]||icons.empty}"/></svg>`;
-const labels={dashboard:'Visão geral',sales:'Vendas',products:'Produtos e estoque',catalog:'Catálogo e fotos',purchases:'Compras e remessas',materials:'Embalagens',finance:'Financeiro',calculator:'Simulador de compras',strategy:'Estratégia e metas',contacts:'Clientes e fornecedores',reports:'Relatórios',settings:'Configurações'};
+const labels={dashboard:'Visão geral',sales:'Vendas',products:'Produtos e estoque',catalog:'Catálogo e fotos',restock:'Demanda e reposição',purchases:'Compras e remessas',materials:'Embalagens',finance:'Financeiro',calculator:'Simulador de compras',strategy:'Estratégia e metas',contacts:'Clientes e fornecedores',reports:'Relatórios',settings:'Configurações'};
 const statuses={ordered:'A receber',partial:'Recebida parcialmente',received:'Recebida',confirmed:'Confirmada',reserved:'Reservada',returned:'Devolvida',cancelled:'Cancelada'};
 const envelopeNames={emergency:'Reserva empresarial',expansion:'Expansão',production:'Produção própria'};
 const ledgerNames={contribution:'Aporte dos proprietários',purchase:'Pagamento de compra',receipt:'Recebimento de venda',refund:'Reembolso ao cliente',expense:'Despesa operacional',withdrawal:'Retirada', 'selling-cost':'Taxas e tributos','inventory-loss':'Perda de estoque'};
@@ -18,11 +18,55 @@ const stat=(label,value,note,ic='finance')=>`<article class="card stat"><div cla
 function table(headers,rows){return rows.length?`<div class="table-wrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:empty('Ainda não há registros','Os dados aparecerão aqui assim que você registrar sua operação.');}
 function heading(title,sub,action=''){return `<div class="heading"><div><h1>${title}</h1><p class="sub">${sub}</p></div>${action}</div>`;}
 function render(){
- const nav=Object.entries(labels).map(([k,v])=>`<button data-page="${k}" class="${page===k?'active':''}">${icon(k)}${v}</button>`).join('');
+ const nav=Object.entries(labels).filter(([key])=>online||key!=='restock').map(([k,v])=>`<button data-page="${k}" class="${page===k?'active':''}">${icon(k)}${v}</button>`).join('');
  $('#app').innerHTML=`<div class="shell"><aside class="sidebar"><div class="brand"><img class="brand-logo" src="/logo.png" alt="2STYLE" width="92" height="92"></div><div class="brand-sub">MANAGER</div><div class="nav-label">SEU NEGÓCIO</div><nav class="nav" aria-label="Navegação principal">${nav}</nav><div class="sidebar-bottom"><strong>Construindo o próximo passo.</strong>Gestão clara. Crescimento consciente.<br><span>v0.1 · Ambiente operacional</span></div></aside><div class="workspace"><header class="topbar">${button('menu','☰','mobile-menu')}<span class="crumb">2STYLE / ${labels[page]}</span><div class="top-actions">${button('theme','◐','small','aria-label="Alternar tema"')}<span class="avatar">${esc(user.name.slice(0,1).toUpperCase())}</span><span class="user-name sub">${esc(user.name)}</span>${localMode?'<span class="pill">Acesso local</span>':button('logout','Sair','small')}</div></header><main class="content">${pages[page]()}</main></div></div>`;
  bind();if(page==='calculator')bindSimulator();
 }
-const pages={
+const restockStatuses={pending:'Pendente',review:'Em análise',confirmed:'Confirmada',waiting:'Aguardando reposição',available:'Produto disponível',notified:'Cliente notificado',converted:'Convertida em venda',cancelled:'Cancelada'};
+let restockState=null;
+function restockPage(){
+ const rows=restockState?.requests??[];
+ const active=rows.filter(r=>!['cancelled','converted'].includes(r.status));
+ const summary=new Map();
+ for(const r of active){
+  const bucket=summary.get(r.variant)??{...r,interest:0,reserve:0,qty:0};
+  bucket[r.kind]++;
+  if(r.kind==='reserve')bucket.qty+=r.qty;
+  summary.set(r.variant,bucket);
+ }
+ const priority=[...summary.values()].sort((a,b)=>Number(a.available>0)-Number(b.available>0)||b.qty-a.qty||b.interest+b.reserve-a.interest-a.reserve);
+ const tr=rows.map(r=>{
+  const eligible=state.sales.filter(s=>s.status==='confirmed'&&!rows.some(other=>other.sale===s.id)&&s.items.filter(i=>i.variant===r.variant).reduce((n,i)=>n+i.qty,0)>=r.qty);
+  const contact=r.phone&&r.consent?`<a href="https://wa.me/${esc(r.phone)}?text=${encodeURIComponent('Olá! Aqui é da 2STYLE. Sobre sua solicitação da camiseta '+r.product+' ('+r.color+' / '+r.size+').')}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp ↗</a>`:'Sem autorização de contato';
+  const statusOptions=Object.entries(restockStatuses).filter(([key])=>(key!=='converted'||r.kind==='reserve'&&eligible.length)&&(key!=='notified'||r.consent));
+  const form=`<form class="actions" data-restock-status="${esc(r.id)}"><select name="status" aria-label="Situação">${statusOptions.map(([key,label])=>`<option value="${key}" ${key===r.status?'selected':''}>${label}</option>`).join('')}</select><select name="sale" aria-label="Venda vinculada" hidden><option value="">Escolher venda</option>${eligible.map(s=>`<option value="${esc(s.id)}">${date(s.created)} · ${esc(s.id.slice(0,8))}</option>`).join('')}</select><button type="submit" class="small">Salvar</button></form>`;
+  return [`<strong>${esc(r.product)}</strong><br>${esc(r.color)} / ${esc(r.size)}`,r.kind==='reserve'?'Reserva · '+r.qty+' un.':'Interesse',date(r.created),esc(r.name||'—'),contact,r.available>0?'Em estoque':'Esgotada',`<span class="pill">${esc(restockStatuses[r.status])}</span>`,['converted','cancelled'].includes(r.status)?(r.sale?'Venda '+esc(r.sale.slice(0,8)):'—'):form];
+ });
+ return heading('Demanda e reposição','Consulte o que os clientes querem e organize a próxima remessa.',button('reload-restock','Atualizar'))+
+ (restockState===null?empty('Carregando solicitações',''):restockState.error?empty('Não foi possível abrir as solicitações',esc(restockState.error)):
+ `<div class="stats">${stat('Interesses ativos',active.filter(r=>r.kind==='interest').length,'Pedidos de aviso e intenção')}${stat('Reservas ativas',active.filter(r=>r.kind==='reserve').length,'Ainda não convertidas')}${stat('Reservas convertidas',rows.filter(r=>r.status==='converted').length,'Vinculadas a vendas reais')}</div>
+ <section class="card"><h2>Prioridades por modelo e tamanho</h2>${table(['Modelo','Cor / Tamanho','Interesses','Reservas','Unidades solicitadas','Disponíveis'],priority.map(r=>[esc(r.product),esc(r.color)+' / '+esc(r.size),r.interest,r.reserve,r.qty,r.available]))}</section>
+ <section class="card"><h2>Solicitações recentes</h2>${table(['Camiseta','Tipo','Data','Cliente','Contato','Estoque','Situação','Gerenciar'],tr)}</section>`);
+}
+async function loadRestock(){
+ try{restockState=await api('restock-admin');}catch(error){restockState={error:error.message};}
+ if(page==='restock'&&state)render();
+}
+function bindRestock(){
+ for(const form of document.querySelectorAll('[data-restock-status]')){
+  const status=form.elements.status,sale=form.elements.sale,submit=form.querySelector('button');
+  status.onchange=()=>{sale.hidden=status.value!=='converted';sale.required=!sale.hidden;};
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   submit.disabled=true;
+   try{await api('restock-admin',{id:form.dataset.restockStatus,...Object.fromEntries(new FormData(form))});await loadRestock();toast('Situação atualizada.');}
+   catch(error){toast(error.message);}
+   finally{submit.disabled=false;}
+  };
+ }
+}
+
+const pages={restock:restockPage,
  dashboard(){const m=state.metrics,s=state.settings,progress=Math.min(100,Math.floor((m.capacity+state.variants.reduce((a,v)=>a+v.available,0))/s.targetStock*100));const recent=state.sales.filter(s=>s.status==='confirmed').slice(0,5);
  return heading('Seu negócio, em perspectiva.','Acompanhe a operação e planeje o próximo passo.',button('sale','+ Nova venda','primary'))+
  `<section class="hero"><div><span class="eyebrow">FASE ${s.phase} · ${['','FORMAÇÃO DE CAPITAL','CONSOLIDAÇÃO DO ESTOQUE','RENTABILIDADE','PRODUÇÃO PRÓPRIA'][s.phase]}</span><h2>Crescer começa com<br>clareza sobre cada real.</h2><p>${m.orders?`${m.orders} pedidos confirmados e ${m.units} unidades vendidas. Preserve o capital de reposição antes de distribuir resultados.`:'Registre sua primeira operação. Seus indicadores serão calculados a partir dos dados confirmados por você.'}</p>${button('go-strategy','Acompanhar estratégia','accent')}</div><div class="hero-progress"><span class="eyebrow">CAPACIDADE DE ESTOQUE · ESTIMATIVA</span><p><strong>${Math.min(m.capacity+state.variants.reduce((a,v)=>a+v.available,0),99999)}</strong> / ${s.targetStock} unidades</p><div class="progress"><progress max="100" value="${progress}" aria-label="Progresso da capacidade de estoque"></progress></div><p>Estoque disponível + caixa livre ÷ custo de reposição configurado. Embalagens à parte.</p></div></section>`+
@@ -51,9 +95,10 @@ function salesTable(sales){return table(['Pedido / data','Itens','Valor','Recebi
 function field(name,label,type='text',value='',options=[]){let input;if(type==='select')input=`<select name="${name}" id="f-${name}">${options.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(value)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;else if(type==='check')return `<label class="field full check"><input type="checkbox" name="${name}" ${value?'checked':''}>${label}</label>`;else input=`<input id="f-${name}" name="${name}" type="${['money','optional-money'].includes(type)?'number':type}" value="${esc(value)}" ${['money','optional-money'].includes(type)?'step="0.01" min="0"':type==='number'?'step="1"':''} ${type==='optional-money'||type==='date'||['brand','model','fabric','description','contact','quality','note'].includes(name)?'':'required'} ${type==='password'?'minlength="12" autocomplete="new-password"':''}>`;return `<label class="field" for="f-${name}">${label}${input}</label>`;}
 function form(title,body,submit,onSubmit){const d=$('#modal');d.innerHTML=`<div class="modal-head"><h2 id="modal-title">${title}</h2><button type="button" data-close aria-label="Fechar">×</button></div><form id="modal-form">${body}<p class="error" role="alert"></p><div class="form-actions"><button type="button" data-close>Cancelar</button><button class="primary" type="submit">${submit}</button></div></form>`;d.querySelectorAll('[data-close]').forEach(x=>x.onclick=()=>d.close());d.showModal();const key=crypto.randomUUID();$('#modal-form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const btn=e.submitter;btn.disabled=true;const f=Object.fromEntries(new FormData(e.target));e.target.querySelector('.error').textContent='';try{await onSubmit(f,key,e.target);d.close();await refresh();toast('Operação concluída.');}catch(err){e.target.querySelector('.error').textContent=err.message;}finally{busy=false;btn.disabled=false;}};}
 const grid=body=>`<div class="form-grid">${body}</div>`;
-function bind(){document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render();});document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{Promise.resolve(actions[b.dataset.action]?.(b.dataset.id)).catch(e=>toast(e.message));});}
+function bind(){if(page==='restock')bindRestock();document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render();if(page==='restock')void loadRestock();});document.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{Promise.resolve(actions[b.dataset.action]?.(b.dataset.id)).catch(e=>toast(e.message));});}
 async function refresh(){state=await api('state');render();}
 const actions={
+ 'reload-restock':loadRestock,
  menu(){const side=$('.sidebar');side.classList.toggle('open');if(side.classList.contains('open'))side.onclick=e=>{if(e.target===side)side.classList.remove('open');};},theme(){document.body.classList.toggle('dark');localStorage.setItem('2style-theme',document.body.classList.contains('dark')?'dark':'light');},async logout(){await api('logout',{});state=null;await start();},'go-strategy'(){page='strategy';render();},'go-sales'(){page='sales';render();},
  product(){form('Cadastrar produto',grid(field('name','Nome do produto')+field('brand','Marca')+field('model','Modelo')+field('fabric','Tecido / composição')+field('description','Descrição para o catálogo')), 'Cadastrar',(f,k)=>act('product',{name:f.name,details:{brand:f.brand,model:f.model,fabric:f.fabric,description:f.description}},k));},
  variant(product){if(!state.products.length)throw Error('Cadastre um produto antes de criar variantes.');form('Adicionar variante',grid(field('product','Produto','select',product||'',state.products.map(p=>[p.id,p.name]))+field('sku','SKU único')+field('color','Cor')+field('size','Tamanho')+field('price','Preço de venda (R$)','money','69.90')+field('minimum','Estoque mínimo','number',1)),'Cadastrar',(f,k)=>act('variant',{...f,price:cents(f.price),minimum:number(f.minimum)},k));},
@@ -108,4 +153,3 @@ async function start(){try{
 function auth(setup,invite=false){$('#app').innerHTML=`<main class="auth"><section class="auth-story"><div class="brand"><img class="brand-logo" src="/logo.png" alt="2STYLE" width="92" height="92"></div><h1>Seu próximo passo.<br>Com mais clareza.</h1><p>Vendas, estoque e finanças conectados para construir uma marca que cresce de verdade.</p><span class="eyebrow">MANAGER · GESTÃO PARA CRESCER</span></section><section class="auth-main"><div class="auth-box"><span class="eyebrow">BEM-VINDO À 2STYLE</span><h1>${setup?'Vamos preparar sua empresa.':invite?'Entre para a equipe.':'Bom ter você por aqui.'}</h1><p class="sub">${setup?'Crie a conta do primeiro proprietário. O ambiente começa sem movimentações.':invite?'Use o convite gerado pelo proprietário.':'Entre para acompanhar seu negócio.'}</p><form id="auth-form">${setup||invite?field('name','Seu nome'):''}${field('email','E-mail','email')}${field('password','Senha (mínimo 12 caracteres)','password')}${invite?field('invite','Código de convite'):''}<p class="error" role="alert"></p><button class="primary" type="submit">${setup||invite?'Criar minha conta':'Entrar'}</button></form>${!setup?button(invite?'login-mode':'invite-mode',invite?'Voltar para login':'Tenho um convite','small'):''}<p class="sub">Sessão individual · Dados salvos no servidor</p></div></section></main>`;$('#auth-form').onsubmit=async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;try{await api(setup||invite?'register':'login',Object.fromEntries(new FormData(e.target)));await start();}catch(err){e.target.querySelector('.error').textContent=err.message;}finally{btn.disabled=false;}};document.querySelector('[data-action="invite-mode"]')?.addEventListener('click',()=>auth(false,true));document.querySelector('[data-action="login-mode"]')?.addEventListener('click',()=>auth(false,false));}
 if(localStorage.getItem('2style-theme')==='dark')document.body.classList.add('dark');
 start();
-
