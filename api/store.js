@@ -27,6 +27,12 @@ export default async function handler(req, res) {
   };
   if (!database || !secret || secret.length < 40) return send(503, { error: 'Publicação em configuração.' });
   const url = new URL(req.url, 'http://localhost');
+  if (url.searchParams.has('__route')) {
+    const route = url.searchParams.get('__route');
+    if (url.pathname === '/api/store') url.pathname = route;
+    url.searchParams.delete('__route');
+    req.url = url.pathname + url.search;
+  }
   const path = url.pathname;
   const origin = 'https://' + req.headers.host;
   const expires = Date.now() + 12 * 3600000;

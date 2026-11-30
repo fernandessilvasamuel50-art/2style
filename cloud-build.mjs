@@ -42,4 +42,3 @@ for(const name of ['domain','catalog','server']){
 }
 
 
-

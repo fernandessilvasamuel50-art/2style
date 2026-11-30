@@ -1,7 +1,16 @@
 {
   "framework": null,
-  "buildCommand": "node cloud-build.mjs && mkdir -p dist",
+  "buildCommand": "node cloud-build.mjs && mkdir -p dist && cp public/app.js public/style.css public/brand.css dist/",
   "outputDirectory": "dist",
-  "functions": { "api/store.js": { "includeFiles": "public/**" } },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/store" }]
+  "functions": {
+    "api/store.js": {
+      "includeFiles": "public/**"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/:route*",
+      "destination": "/api/store?__route=/:route*"
+    }
+  ]
 }
