@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node cloud-build.mjs && mkdir -p dist && cp public/app.js public/style.css public/brand.css dist/",
+  "buildCommand": "node cloud-build.mjs && mkdir -p dist && cp public/app.js public/style.css public/brand.css public/logo.png dist/",
   "outputDirectory": "dist",
   "functions": {
     "api/store.js": {

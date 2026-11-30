@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   const cookie = (req.headers.cookie ?? '').match(/(?:^|;\s*)store_session=(\d+)\.([a-f0-9]{64})(?:;|$)/);
   const authorized = cookie && +cookie[1] > Date.now() && matches(cookie[2], sign(cookie[1]));
   if (path === '/api/session' && !authorized) return send(200, { user: null, privateAccess: true });
-  const publicRead = req.method === 'GET' && (['/', '/catalog', '/catalogo', '/gestao', '/app.js', '/style.css', '/brand.css'].includes(path) || path.startsWith('/media/'));
+  const publicRead = req.method === 'GET' && (['/', '/catalog', '/catalogo', '/gestao', '/app.js', '/style.css', '/brand.css', '/logo.png'].includes(path) || path.startsWith('/media/'));
   if (!publicRead && !authorized) return send(401, { error: 'Abra seu link privado de gestão.' });
   if (path === '/' || path === '/catalogo') req.url = '/catalog';
   if (path === '/gestao') req.url = '/';
