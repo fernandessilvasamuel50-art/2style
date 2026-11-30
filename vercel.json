@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "buildCommand": "node cloud-build.mjs && mkdir -p dist",
+  "outputDirectory": "dist",
+  "functions": { "api/store.js": { "includeFiles": "public/**" } },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/store" }]
+}
