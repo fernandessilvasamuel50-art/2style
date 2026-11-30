@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import pg from 'pg';
 
@@ -9,7 +10,7 @@ pg.types.setTypeParser(20, value => {
 });
 
 export function openCloud(connectionString) {
-  return new pg.Pool({ connectionString, ssl: { rejectUnauthorized: true }, max: 3, connectionTimeoutMillis: 5000 });
+  return new pg.Pool({ connectionString, ssl: { rejectUnauthorized: true, ca: readFileSync(new URL("./supabase-ca.pem", import.meta.url)) }, max: 3, connectionTimeoutMillis: 5000 });
 }
 
 function query(db, sql, params) {
