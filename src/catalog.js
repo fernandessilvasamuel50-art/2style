@@ -79,9 +79,9 @@ export function catalogHTML(db, company, embedded=false, interactive=false) {
     </article>`;
   };
   const sizes=[...new Set(inStock.flatMap(p=>p.variants.filter(v=>v.available>0).map(v=>v.size)))].sort();
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><title>2STYLE · Da rua, pra rua</title><style>${css}</style>${interactive?'<script src="/catalog-ui.js" defer></script>':''}</head><body id="topo">
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#000"><title>2STYLE · Da rua, pra rua</title>${embedded?'':'<link rel="icon" href="/logo.png" type="image/png">'}<style>${css}</style>${interactive?'<script src="/catalog-ui.js" defer></script>':''}</head><body id="topo">
   <a class="skip" href="#disponiveis">Pular para as camisetas</a>
-  <header class="mast"><a href="#topo" aria-label="2STYLE, início"><img src="data:image/png;base64,${logo}" alt="2STYLE" width="70" height="70"></a><nav aria-label="Catálogo"><a href="#disponiveis">Disponíveis</a><a href="#arquivo">Esgotadas</a></nav><span class="location">ARIQUEMES / RO</span></header>
+  <header class="mast"><a href="#topo" aria-label="2STYLE, início"><img src="${embedded?'data:image/png;base64,'+logo:'/logo.png'}" alt="2STYLE" width="70" height="70"></a><nav aria-label="Catálogo"><a href="#disponiveis">Disponíveis</a><a href="#arquivo">Esgotadas</a></nav><span class="location">ARIQUEMES / RO</span></header>
   <main>
     <section class="hero" aria-labelledby="campaign"><div class="hero-copy"><p class="stamp">2STYLE / CATÁLOGO</p><h1 id="campaign"><span><b>DA RUA,</b></span><span><b>PRA RUA.</b></span></h1><a class="hero-link" href="#disponiveis">Explorar camisetas <span aria-hidden="true">↓</span></a></div>
     ${feature&&!embedded?`<figure class="hero-shot"><img src="${featureSrc}" fetchpriority="high" width="900" height="900" alt="${esc(feature.name)}"><figcaption>${esc(feature.name)}</figcaption></figure>`:''}</section>
